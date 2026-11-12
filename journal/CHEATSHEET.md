@@ -1,0 +1,71 @@
+# Troubleshooting cheat sheet: one Linux server running a web app
+
+Work top to bottom. Stop when you find where it breaks.
+
+> **Seen this error before? Search the journal before Google.** In VS Code, Ctrl+Shift+F in `journal/`
+> for the exact error text (e.g. `203/EXEC`, `EACCES`, `Connection refused`). Your own notes say what
+> it meant **on this system** and what fixed it. Google only if the journal has nothing.
+
+## 1. See the symptom yourself (what does the user see?)
+```bash
+curl -i http://<ip>:8000/health
+```
+- `200 OK`: the app works from here. The problem is somewhere else (other URL, other users).
+- `500`: the app is running but crashing on this request. Go to step 4 (logs).
+- `Connection refused`: nothing is listening on that port. Go to step 2.
+- Hangs, then times out: something is blocking the path (security group, firewall). Go to step 2.
+
+## 2. Is the app running and listening?
+```bash
+systemctl status webapp     # is the service running? when did it last start?
+sudo ss -tlnp               # which ports are open, and which program owns each one
+```
+- `ss` letters: **t**cp, **l**istening, **n**umbers not names, **p**rogram.
+- `0.0.0.0:8000 uvicorn`: listening for everyone. If `curl` from your laptop still fails, check the security group.
+- `127.0.0.1:8000`: only reachable from the server itself.
+- Port 8000 is missing: the app is down. Go to step 4.
+- "active (running)" does NOT mean it works. Always confirm with `curl`.
+
+## 3. Is the machine out of something?
+```bash
+free -h        # memory: look at the "available" column, not "free"
+df -h          # disk: anything at 100% breaks writes and logs
+uptime         # load average: compare it with the number of CPUs (nproc)
+ps aux --sort=-rss | head    # biggest memory users. RSS is real RAM, in KiB!
+```
+- Judge memory by **RSS** (really in use), not VSZ (only promised).
+
+## 4. Read the logs (why did it fail?)
+```bash
+journalctl -u webapp -n 50 --no-pager     # last 50 lines from the app
+journalctl -u webapp --since "10 min ago"
+dmesg -T | grep -i -E 'out of memory|killed'   # kernel log: OOM kills show up here
+```
+- Read the **first** error, not the last one. Later errors are often side effects.
+- In a stack trace, the bottom line is the error. The first frame that mentions your own file is where to look.
+- `status=9/KILL` + `oom-kill` in journalctl means the kernel killed the app for using too much memory.
+- No log line at all for your request means it never reached the app. Look upstream (network, port, security group).
+
+### `status=203/EXEC`: systemd couldn't launch the program in `ExecStart=`
+The app's code never ran, so there are no app logs. Read **systemd's** error in `journalctl -u webapp`, then:
+
+| Cause | journalctl says | Check |
+|---|---|---|
+| File doesn't exist (typo, wrong path) | `Failed to locate executable` | `systemctl cat webapp` vs `ls -l <path>` |
+| File isn't executable | `Permission denied` | `ls -l <path>`: no `x` → `chmod +x` |
+| Script's `#!` names a missing interpreter | `No such file or directory` **although the file exists** | `head -1 <path>`, then `ls -l` the interpreter |
+| Service `User=` can't reach a folder on the path | `Permission denied` | `namei -l <path>` (permissions of every folder) |
+| Disk mounted `noexec` | `Permission denied` | `mount \| grep noexec` |
+
+After editing the unit file: `sudo systemctl daemon-reload`, or systemd keeps running the old copy.
+Other systemd codes seen in the lab: `200/CHDIR` = can't enter `WorkingDirectory=`.
+
+## 5. Fix, then confirm from the user's side
+```bash
+curl -i http://<ip>:8000/health     # same command as step 1
+systemctl show webapp -p NRestarts  # how many times systemd has restarted it
+```
+- After a deploy, check that the new code really landed (`grep` the file on the server) and that the PID changed.
+
+## 6. Write it down
+Copy `TEMPLATE.md`. Note the time of each thing you saw and did.

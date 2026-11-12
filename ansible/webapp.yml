@@ -1,0 +1,103 @@
+# Level 1: the same steps as the manual deploy in README.md (Level 0, Step 3), written down once.
+# Run from WSL, inside the ansible/ folder:
+#   ansible-playbook -i inventory.ini webapp.yml
+
+- name: Deploy the SRE lab web app
+  hosts: web
+  become: true          # run as root on the server (the "sudo" in the manual steps)
+
+  tasks:
+    # --- 1. Runtime + a dedicated, unprivileged user for the app -----------------
+
+    - name: Install pip
+      ansible.builtin.dnf:
+        name: python3-pip
+        state: present
+
+    - name: Create the webapp system user
+      ansible.builtin.user:
+        name: webapp
+        system: true
+        create_home: false
+        shell: /sbin/nologin
+
+    # --- 2. App code + its own virtualenv in /opt/webapp -------------------------
+
+    - name: Create the app and data folders
+      ansible.builtin.file:
+        path: /opt/webapp/data
+        state: directory
+        owner: webapp
+        group: webapp
+
+    - name: Copy the app code
+      ansible.builtin.copy:
+        src: "../app/{{ item }}"
+        dest: /opt/webapp/
+        owner: webapp
+        group: webapp
+      loop:
+        - main.py
+        - requirements.txt
+      notify: Restart webapp
+
+    - name: Install Python packages into a virtualenv
+      ansible.builtin.pip:
+        requirements: /opt/webapp/requirements.txt
+        virtualenv: /opt/webapp/venv
+        virtualenv_command: python3 -m venv
+      notify: Restart webapp
+
+    - name: Give the webapp user ownership of everything in /opt/webapp
+      ansible.builtin.file:
+        path: /opt/webapp
+        owner: webapp
+        group: webapp
+        recurse: true
+
+    # --- 3. Run it as a systemd service ------------------------------------------
+
+    - name: Install the systemd unit
+      ansible.builtin.copy:
+        src: ../deploy/webapp.service
+        dest: /etc/systemd/system/webapp.service
+      notify: Restart webapp
+
+    - name: Start the service and enable it at boot
+      ansible.builtin.systemd_service:
+        name: webapp
+        state: started
+        enabled: true
+        daemon_reload: true
+
+    # --- 4. Chaos script for practice incidents ----------------------------------
+
+    - name: Copy the chaos script to ec2-user's home
+      ansible.builtin.copy:
+        src: ../chaos/chaos.sh
+        dest: /home/ec2-user/chaos.sh
+        owner: ec2-user
+        group: ec2-user
+        mode: "0755"
+
+  # Handlers run once at the end, and only if a task above reported "changed".
+  # That's what makes a redeploy actually pick up new code.
+  handlers:
+    - name: Restart webapp
+      ansible.builtin.systemd_service:
+        name: webapp
+        state: restarted
+        daemon_reload: true
+
+# --- 5. Verify the app answers (from inside the server; still curl it from your laptop after) --
+
+- name: Check the app answers
+  hosts: web
+  tasks:
+    - name: GET /health from the server itself
+      ansible.builtin.uri:
+        url: http://localhost:8000/health
+      register: health
+      retries: 5
+      delay: 3
+      until: health.status == 200

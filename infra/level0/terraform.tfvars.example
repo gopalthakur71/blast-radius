@@ -1,0 +1,10 @@
+# Copy to terraform.tfvars and fill in. terraform.tfvars is git-ignored.
+
+# Get your IP: curl -s https://checkip.amazonaws.com   (then add /32)
+my_ip        = "203.0.113.7/32"
+budget_email = "you@example.com"
+
+# Optional overrides
+# aws_profile      = "sre-lab"
+# public_key_path  = "~/.ssh/sre-lab.pub"
+# budget_limit_usd = "10"
