@@ -31,9 +31,9 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 
 | Level | Adds | Core SRE practice | Hours | Weeks | Status |
 |---|---|---|---|---|---|
-| 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Core done; practice items open (see its checklist) |
-| 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | **← you are here** |
-| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service | 6 | 3–4 | |
+| 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
+| 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
+| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service | 6 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR next) |
 | 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
