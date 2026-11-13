@@ -55,6 +55,12 @@
         group: webapp
         recurse: true
 
+    - name: Make uvicorn executable (systemd will run it directly, not via python -m uvicorn)
+      ansible.builtin.file:
+        path: /opt/webapp/venv/bin/uvicorn
+        mode: "0755"
+      notify: Restart webapp
+
     # --- 3. Run it as a systemd service ------------------------------------------
 
     - name: Install the systemd unit
