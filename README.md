@@ -33,7 +33,7 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 |---|---|---|---|---|---|
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
-| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service | 6 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR merged 2026-11-13; PR #2 with a playbook change next) |
+| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service | 6 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR merged 2026-11-13; PR #2 merged; health-check script + systemd timer done 2026-11-17) |
 | 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
@@ -77,9 +77,9 @@ included, so a few missed days don't move the end date.
 | Month | Week | Dates | Work |
 |---|---|---|---|
 | **Nov** | 1 | Nov 9–15 | Level 0: chaos scenarios (3 or 4), drift check |
-| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (new). Level 1: generated inventory (done early, Nov 12) |
+| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12) |
 | | 3 | Nov 23–29 | Level 1: Session Manager. Level 1.5: Git and PRs |
-| **Dec** | 4 | Nov 30–Dec 6 | Level 1.5: health-check script. Level 2: Docker and ECR |
+| **Dec** | 4 | Nov 30–Dec 6 | Level 1.5: health-check script (done Nov 17). Level 2: Docker and ECR |
 | | 5 | Dec 7–13 | Level 2: multi-stage build, memory limits, container OOM |
 | | 6 | Dec 14–20 | Level 3: Prometheus, Grafana, golden-signals dashboard |
 | | 7 | Dec 21–27 | Level 3: one SLO, burn-rate alert, build and test failover |
