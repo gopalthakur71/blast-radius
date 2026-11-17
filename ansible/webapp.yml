@@ -85,6 +85,42 @@
         owner: ec2-user
         group: ec2-user
         mode: "0755"
+    
+    - name: Install healthcheck script
+      ansible.builtin.copy:
+        src: ../scripts/healthcheck.py
+        dest: /usr/local/bin/healthcheck.py
+        group: root
+        owner: root
+        mode: "0755"
+        
+
+    - name: Copy healthcheck service
+      ansible.builtin.copy:
+        src: ../deploy/healthcheck.service
+        dest: /etc/systemd/system/healthcheck.service
+        group: root
+        owner: root
+        mode: "0644"
+
+
+    - name: Copy healthcheck timer
+      ansible.builtin.copy:
+        src: ../deploy/healthcheck.timer
+        dest: /etc/systemd/system/healthcheck.timer
+        group: root
+        owner: root
+        mode: "0644"   
+
+
+    - name: Start the healthcheck timer and enable it at boot
+      ansible.builtin.systemd_service:
+        name: healthcheck.timer
+        state: started
+        enabled: true
+        daemon_reload: true
+
+
 
   # Handlers run once at the end, and only if a task above reported "changed".
   # That's what makes a redeploy actually pick up new code.
@@ -104,6 +140,7 @@
       ansible.builtin.uri:
         url: http://localhost:8000/health
       register: health
+      check_mode: false
       retries: 5
       delay: 3
       until: health.status == 200

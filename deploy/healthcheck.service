@@ -1,0 +1,6 @@
+[Unit]
+Description=Health check for webapp (restarts it if /health fails)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/local/bin/healthcheck.py

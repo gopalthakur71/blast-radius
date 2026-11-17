@@ -6,6 +6,10 @@ Work top to bottom. Stop when you find where it breaks.
 > for the exact error text (e.g. `203/EXEC`, `EACCES`, `Connection refused`). Your own notes say what
 > it meant **on this system** and what fixed it. Google only if the journal has nothing.
 
+> **Check the prompt before every command.** `PS E:\...>` = laptop PowerShell, `root@Gopal-Pc` = laptop WSL,
+> `ec2-user@ip-...` or `sh-5.2$` = the server. `localhost` means *this* machine. In PowerShell, `curl` is
+> `Invoke-WebRequest` (asks for `Uri:`): use `curl.exe`.
+
 ## 1. See the symptom yourself (what does the user see?)
 ```bash
 curl -i http://<ip>:8000/health
@@ -66,6 +70,21 @@ curl -i http://<ip>:8000/health     # same command as step 1
 systemctl show webapp -p NRestarts  # how many times systemd has restarted it
 ```
 - After a deploy, check that the new code really landed (`grep` the file on the server) and that the PID changed.
+
+## Healthy but drifted? (health checks can't see config drift)
+A running app can look fine while its files are wrong (e.g. uvicorn lost `x`): it only fails at the next start.
+```bash
+ansible-playbook -i inventory.ini webapp.yml --check --diff   # LOOK: what would change, touches nothing
+ansible-playbook -i inventory.ini webapp.yml --diff           # DO: fix it, show old vs new
+```
+- `--check` turns changes off. `--diff` only adds detail. They are separate switches.
+- `changed` **with a diff** = real drift. `changed` **with no diff** may be noise (pip with a requirements file always says changed in check mode).
+- `'dict object' has no attribute 'status'` in check mode: `uri` skipped the request, so the registered result has no `status`. Not an outage.
+- Tasks fix state; handlers (restart) make the app pick it up. A restart alone never fixes a file.
+
+## WSL and `E:` file permissions
+Files on `/mnt/e` (Windows NTFS) show as `rwxrwxrwx root root` in WSL. Terraform's `file_permission` does nothing when
+Terraform runs on Windows. Ansible ignores `ansible.cfg` in a world-writable folder.
 
 ## 6. Write it down
 Copy `TEMPLATE.md`. Note the time of each thing you saw and did.
