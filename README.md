@@ -33,7 +33,7 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 |---|---|---|---|---|---|
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
-| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service | 6 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR merged 2026-11-13; PR #2 merged; health-check script + systemd timer done 2026-11-17) |
+| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR merged 2026-11-13; PR #2 merged; health-check script + systemd timer done 2026-11-17; `flush=True` done 2026-11-18. Left: retry before restart, 5xx log parser) |
 | 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
@@ -52,7 +52,7 @@ stalls.
 |---|---|
 | 0 | Remaining chaos scenarios, inodes, file-descriptor limits, DNS, port already in use, `tcpdump`, explaining "what happens when I type a URL" with this app |
 | 1 | `aws_ec2` dynamic inventory, roles and templates, a secret from SSM Parameter Store |
-| 1.5 | Log parser that counts 5xx per minute, toil log |
+| 1.5 | Toil log (log parser moved into the core) |
 | 2 | Non-root user, image scanning, CPU limits, exit codes 137 and 139 |
 | 3 | Loki, CloudWatch alongside, a second SLO (availability and latency), a runbook for every alert |
 | 4 | Certificate-expiry alert, DNS TTL issues |
@@ -77,9 +77,9 @@ included, so a few missed days don't move the end date.
 | Month | Week | Dates | Work |
 |---|---|---|---|
 | **Nov** | 1 | Nov 9–15 | Level 0: chaos scenarios (3 or 4), drift check |
-| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12) |
-| | 3 | Nov 23–29 | Level 1: Session Manager. Level 1.5: Git and PRs |
-| **Dec** | 4 | Nov 30–Dec 6 | Level 1.5: health-check script (done Nov 17). Level 2: Docker and ECR |
+| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12). Pulled forward: Level 1.5 health-check script + timer (done Nov 17), then script polish (`flush=True` done Nov 18, retry before restart) and the 5xx-per-minute log parser |
+| | 3 | Nov 23–29 | Level 1: Session Manager (done, in use since Nov 9). Level 1.5: Git and PRs (done, 3 PRs by Nov 17). Finish the log parser if it runs over; then start Level 2 |
+| **Dec** | 4 | Nov 30–Dec 6 | Level 2: Docker and ECR |
 | | 5 | Dec 7–13 | Level 2: multi-stage build, memory limits, container OOM |
 | | 6 | Dec 14–20 | Level 3: Prometheus, Grafana, golden-signals dashboard |
 | | 7 | Dec 21–27 | Level 3: one SLO, burn-rate alert, build and test failover |
@@ -125,7 +125,9 @@ journal/    your incident write-ups, plus CHEATSHEET.md (troubleshooting steps f
 
 **What gets created:** a security group (SSH and port 8000 open to *your IP only*), an IAM role
 for SSM, an SSH key pair, and one `t3.micro` instance with Amazon Linux 2023 in the default VPC.
-The monthly AWS Budgets alert stays in place permanently, outside this build.
+The AWS Budgets alerts stay in place permanently, outside this build: they live in `infra/budget/`
+(its own Terraform folder and state, never destroyed). `sre-lab-monthly` watches the whole account ($10);
+`sre-lab-project` counts only resources tagged `Project = sre-lab` ($5), so you can see what the lab itself costs.
 
 **Cost:** about $0.015/hour while running (instance + public IPv4 + 8 GB disk), so roughly
 $0.10 for an evening's practice. Free-tier credits may cover it. `terraform destroy` when you're done.
@@ -234,8 +236,8 @@ cd "E:\SRE Troubleshooting\infra\level0"
 terraform destroy
 ```
 
-This doesn't touch the budget alert. Terraform no longer manages `sre-lab-monthly`, which stays in AWS,
-and its definition is kept for reference in `infra/budget/budget.tf`.
+This doesn't touch the budget alerts. They're managed from `infra/budget/`, a separate Terraform folder with its
+own state. **Never run `terraform destroy` there.**
 
 ### Level 0 done when…
 

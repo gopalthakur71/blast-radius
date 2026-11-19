@@ -49,6 +49,10 @@ dmesg -T | grep -i -E 'out of memory|killed'   # kernel log: OOM kills show up h
 - In a stack trace, the bottom line is the error. The first frame that mentions your own file is where to look.
 - `status=9/KILL` + `oom-kill` in journalctl means the kernel killed the app for using too much memory.
 - No log line at all for your request means it never reached the app. Look upstream (network, port, security group).
+- **Check the unit name** on each line. `healthcheck.service: Deactivated successfully` = a oneshot finished, not an outage.
+  Each unit tells half the story: `-u healthcheck` (when it noticed) + `-u webapp` (when it really stopped/started).
+- `--since "09:53"` (fixed time) beats `--since "2 min ago"` (window moves). Server time is **UTC** = IST - 5:30.
+- All lines from one run share the **same timestamp**? The script's output is buffered. Python: `print(..., flush=True)`.
 
 ### `status=203/EXEC`: systemd couldn't launch the program in `ExecStart=`
 The app's code never ran, so there are no app logs. Read **systemd's** error in `journalctl -u webapp`, then:
