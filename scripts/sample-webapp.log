@@ -1,0 +1,15 @@
+Nov 20 06:58:20 ip-172-31-25-233.ec2.internal uvicorn[3980]: INFO:     127.0.0.1:35016 - "GET /health HTTP/1.1" 200 OK
+Nov 20 06:58:40 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:34602 - "GET /health HTTP/1.1" 200 OK
+Nov 20 06:59:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:54412 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]:   File "/opt/webapp/main.py", line 77, in error
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]: RuntimeError: Simulated failure from /error. Find this stack trace in journalctl
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:36504 - "GET /error HTTP/1.1" 500 Internal Server Error
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:36514 - "GET /error HTTP/1.1" 500 Internal Server Error
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:36522 - "GET /error HTTP/1.1" 500 Internal Server Error
+Nov 20 07:00:30 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:36538 - "GET / HTTP/1.1" 200 OK
+Nov 20 07:01:08 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:48842 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:02:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:54452 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:04:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:59380 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:06:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:36168 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:08:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:46490 - "GET /health HTTP/1.1" 200 OK
+Nov 20 07:09:25 ip-172-31-25-233.ec2.internal uvicorn[5258]: INFO:     127.0.0.1:53886 - "GET /health HTTP/1.1" 200 OK
