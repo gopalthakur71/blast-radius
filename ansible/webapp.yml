@@ -120,6 +120,14 @@
         enabled: true
         daemon_reload: true
 
+    - name: Install 5xx log parser
+      ansible.builtin.copy:
+        src: ../scripts/parse5xx.py
+        dest: /usr/local/bin/parse5xx.py
+        group: root
+        owner: root
+        mode: "0644"
+
 
 
   # Handlers run once at the end, and only if a task above reported "changed".

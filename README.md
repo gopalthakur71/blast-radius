@@ -33,8 +33,8 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 |---|---|---|---|---|---|
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
-| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | **← you are here** (repo `blast-radius` created 2026-11-12; first PR merged 2026-11-13; PR #2 merged; health-check script + systemd timer done 2026-11-17; `flush=True` done 2026-11-18. Left: retry before restart, 5xx log parser) |
-| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | |
+| 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | Done (2026-11-20): PRs #1-#4, health-check script + timer with retries (blip-tested), 5xx-per-minute parser (proved on chaos `s8`) |
+| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail) |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
 | 5 | CI/CD: build → push image → deploy (GitHub Actions) | OIDC to AWS (no stored keys), Terraform remote state, automatic rollback when the post-deploy health check fails | 14 | 11–13 | |
@@ -77,8 +77,8 @@ included, so a few missed days don't move the end date.
 | Month | Week | Dates | Work |
 |---|---|---|---|
 | **Nov** | 1 | Nov 9–15 | Level 0: chaos scenarios (3 or 4), drift check |
-| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12). Pulled forward: Level 1.5 health-check script + timer (done Nov 17), then script polish (`flush=True` done Nov 18, retry before restart) and the 5xx-per-minute log parser |
-| | 3 | Nov 23–29 | Level 1: Session Manager (done, in use since Nov 9). Level 1.5: Git and PRs (done, 3 PRs by Nov 17). Finish the log parser if it runs over; then start Level 2 |
+| | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12). Pulled forward: Level 1.5 health-check script + timer (done Nov 17), then script polish (`flush=True` done Nov 18, retry before restart done Nov 19, blip test Nov 20) and the 5xx-per-minute log parser (done Nov 20). **Level 1.5 done Nov 20** |
+| | 3 | Nov 23–29 | Level 1: Session Manager (done, in use since Nov 9). Level 1.5: Git and PRs (done, 5 PRs by Nov 20). Start Level 2, a week early: first a least-privilege IAM lab user, SSM Run As (one Linux user per person) and a CloudTrail trail, then Docker |
 | **Dec** | 4 | Nov 30–Dec 6 | Level 2: Docker and ECR |
 | | 5 | Dec 7–13 | Level 2: multi-stage build, memory limits, container OOM |
 | | 6 | Dec 14–20 | Level 3: Prometheus, Grafana, golden-signals dashboard |
@@ -116,6 +116,7 @@ deploy/     systemd unit file
 infra/      Terraform, one folder per level
 ansible/    inventory and playbook that automate the deploy (Level 1)
 chaos/      break scripts. Try not to read them before using them
+scripts/    health check (run by a systemd timer) and the 5xx-per-minute log parser (Level 1.5)
 journal/    your incident write-ups, plus CHEATSHEET.md (troubleshooting steps for one server)
 ```
 
@@ -303,6 +304,28 @@ Then practice incidents as in Level 0, Step 5, and run `terraform destroy` when 
 - [x] A code change triggers only the copy task and the restart handler
 - [x] The inventory is generated from Terraform, so the IP no longer needs editing by hand
 - [x] You can reach the server through SSM Session Manager instead of SSH
+
+---
+
+# Level 1.5: automation and Git
+
+Small scripts that do an on-call engineer's first jobs, and every change through a branch and a pull request.
+
+- **Health check** (`scripts/healthcheck.py`): asks `/health` up to 3 times, 2 s apart, and restarts the app only
+  if all 3 fail. `deploy/healthcheck.timer` runs it every minute. Read its log with `journalctl -u healthcheck`.
+- **5xx parser** (`scripts/parse5xx.py`): counts failed requests out of all requests, per minute.
+  On the server: `sudo journalctl -u webapp --no-pager | python3 /usr/local/bin/parse5xx.py`.
+  To test on the laptop, use WSL (PowerShell's pipe adds a BOM): `cat scripts/sample-webapp.log | python3 scripts/parse5xx.py`.
+
+Ansible installs both. The health check is liveness only: during chaos `s8` it stayed happy while every request
+to `/` failed, and only the parser showed the outage.
+
+### Level 1.5 done when…
+
+- [x] Changes go through a branch and a PR to `main` (PRs #1-#5)
+- [x] A script finds the app down and restarts it, on a timer, with its output in journald
+- [x] A short blip (one failed check, then healthy) does **not** cause a restart
+- [x] A parser shows when 5xx errors started and stopped during a real break (`s8`: `10:25 5xx=12 total=12`)
 
 ---
 

@@ -1,7 +1,8 @@
 # Health check for the webapp, with self-healing.
 #
-# Checks GET /health. If the app doesn't answer with 200, restarts it with systemctl,
-# waits 5 seconds and checks once more, logging whether the restart fixed it.
+# Checks GET /health up to 3 times, 2 seconds apart (so one slow reply doesn't restart a healthy app).
+# If all 3 fail, restarts it with systemctl, waits 5 seconds and checks once more, logging whether
+# the restart fixed it.
 #
 # How it runs: healthcheck.timer starts healthcheck.service every minute, and the service
 # runs this script once (Type=oneshot). Installed by Ansible to /usr/local/bin/healthcheck.py.
@@ -44,10 +45,19 @@ def restart_service():
     print("Restarting webapp....", flush=True)
     subprocess.run(["systemctl", "restart", "webapp"])
 
+def is_healthy_with_retries(url):
+    for attempts in range(1,4):
+        if is_service_healthy(url):
+            return True
+        print(f"Attempt {attempts} of 3 failed", flush=True)
+        time.sleep(2)
+    return False
+
+
 
 # --- Main: this part runs when the script starts (the functions above only run when called) ---
 
-if is_service_healthy(url):
+if is_healthy_with_retries(url):
     print("Webapp is Healthy", flush=True)
 else:
     restart_service()
