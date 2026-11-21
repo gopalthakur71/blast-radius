@@ -90,5 +90,20 @@ ansible-playbook -i inventory.ini webapp.yml --diff           # DO: fix it, show
 Files on `/mnt/e` (Windows NTFS) show as `rwxrwxrwx root root` in WSL. Terraform's `file_permission` does nothing when
 Terraform runs on Windows. Ansible ignores `ansible.cfg` in a world-writable folder.
 
+## AWS AccessDenied: reading the error
+```
+User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <WHY>
+```
+- **Who:** check it first. Is it the identity you expected? (`aws sts get-caller-identity`, `--profile`)
+- **Action:** the exact permission name to look for in the policy.
+- **Why:** `no identity-based policy allows` = implicit deny (nothing said Allow).
+  `with an explicit deny in ...` = someone wrote a `Deny`, which beats any Allow.
+- **The action IS in the policy and it's still denied?** Don't add it again. Check the statement's
+  **Resource** pattern and **Condition**. A statement counts only if Action, Resource and Condition all match.
+- Same error text can have different causes. The error says *what*; only the policy says *why*.
+- Where does a user's power come from? `list-attached-user-policies`, `list-user-policies` (inline),
+  `list-groups-for-user` → `list-attached-group-policies`.
+- SSM landed you as the wrong Linux user? `aws ssm describe-sessions --state Active` → `Owner` = who started it.
+
 ## 6. Write it down
 Copy `TEMPLATE.md`. Note the time of each thing you saw and did.

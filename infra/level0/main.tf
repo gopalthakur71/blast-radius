@@ -46,28 +46,12 @@ resource "aws_vpc_security_group_egress_rule" "all" {
 }
 
 # --- IAM: an instance role so SSM Session Manager works (your no-SSH backup way in) --
+# The role and instance profile are created by the admin in infra/access/server-role.tf
+# (moved there 2026-11-21), so this folder can run as sre-lab-operator, which may not
+# create roles. Here we only look the profile up by name. Apply infra/access first.
 
-resource "aws_iam_role" "web" {
+data "aws_iam_instance_profile" "web" {
   name = "sre-lab-web"
-
-  assume_role_policy = jsonencode({
-    Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Principal = { Service = "ec2.amazonaws.com" }
-      Action    = "sts:AssumeRole"
-    }]
-  })
-}
-
-resource "aws_iam_role_policy_attachment" "ssm" {
-  role       = aws_iam_role.web.name
-  policy_arn = "arn:aws:iam::aws:policy/AmazonSSMManagedInstanceCore"
-}
-
-resource "aws_iam_instance_profile" "web" {
-  name = "sre-lab-web"
-  role = aws_iam_role.web.name
 }
 
 # --- SSH key -----------------------------------------------------------------
@@ -84,7 +68,7 @@ resource "aws_instance" "web" {
   instance_type               = var.instance_type
   key_name                    = aws_key_pair.lab.key_name
   vpc_security_group_ids      = [aws_security_group.web.id]
-  iam_instance_profile        = aws_iam_instance_profile.web.name
+  iam_instance_profile        = data.aws_iam_instance_profile.web.name
   associate_public_ip_address = true
 
   # IMDSv2 only: the safer instance metadata mode.

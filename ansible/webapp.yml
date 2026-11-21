@@ -21,6 +21,28 @@
         create_home: false
         shell: /sbin/nologin
 
+    # --- 1b. A Linux user per person, for SSM Run As (added 2026-11-21) ---------
+    # Session Manager logs the IAM user sre-lab-operator in as THIS Linux user (the
+    # SSMSessionRunAs tag in infra/access), instead of the shared ssm-user. Then sudo
+    # logs and `last` name the person. The user must exist before Run As can use it.
+
+    - name: Create the Linux user for the lab operator
+      ansible.builtin.user:
+        name: sre-lab-operator
+        shell: /bin/bash
+        create_home: true
+
+    # Same rights ssm-user has today: sudo without a password (SSM sessions have no password).
+    # validate: visudo checks the file first, so a typo can't lock everyone out of sudo.
+    - name: Let the lab operator use sudo
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/sre-lab-operator
+        content: "sre-lab-operator ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+
     # --- 2. App code + its own virtualenv in /opt/webapp -------------------------
 
     - name: Create the app and data folders
