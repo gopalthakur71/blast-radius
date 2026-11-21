@@ -34,7 +34,7 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
 | 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | Done (2026-11-20): PRs #1-#4, health-check script + timer with retries (blip-tested), 5xx-per-minute parser (proved on chaos `s8`) |
-| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail) |
+| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail, IAM AccessDenied drills) |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
 | 5 | CI/CD: build → push image → deploy (GitHub Actions) | OIDC to AWS (no stored keys), Terraform remote state, automatic rollback when the post-deploy health check fails | 14 | 11–13 | |
@@ -78,7 +78,7 @@ included, so a few missed days don't move the end date.
 |---|---|---|---|
 | **Nov** | 1 | Nov 9–15 | Level 0: chaos scenarios (3 or 4), drift check |
 | | 2 | Nov 16–22 | Level 0: `ss`, `strace` (done early). Chaos `s9` (done Nov 13), `s10` (done Nov 16). Level 1: generated inventory (done early, Nov 12). Pulled forward: Level 1.5 health-check script + timer (done Nov 17), then script polish (`flush=True` done Nov 18, retry before restart done Nov 19, blip test Nov 20) and the 5xx-per-minute log parser (done Nov 20). **Level 1.5 done Nov 20** |
-| | 3 | Nov 23–29 | Level 1: Session Manager (done, in use since Nov 9). Level 1.5: Git and PRs (done, 5 PRs by Nov 20). Start Level 2, a week early: first a least-privilege IAM lab user, SSM Run As (one Linux user per person) and a CloudTrail trail, then Docker |
+| | 3 | Nov 23–29 | Level 1: Session Manager (done, in use since Nov 9). Level 1.5: Git and PRs (done, 5 PRs by Nov 20). Start Level 2, a week early: first a least-privilege IAM lab user (`infra/access`, applied Nov 21), SSM Run As (one Linux user per person) and a CloudTrail trail, then **IAM AccessDenied drills** (see below), then Docker |
 | **Dec** | 4 | Nov 30–Dec 6 | Level 2: Docker and ECR |
 | | 5 | Dec 7–13 | Level 2: multi-stage build, memory limits, container OOM |
 | | 6 | Dec 14–20 | Level 3: Prometheus, Grafana, golden-signals dashboard |
@@ -96,6 +96,20 @@ included, so a few missed days don't move the end date.
 
 - **1 March is the Kubernetes decision point.** To skip it, move Level 8 to Mar 1–7 and the game day to Mar 8–21.
 - **The SLO run needs 7 unbroken days.** If you're away for the load test, move it a week.
+- **Away Dec 8–13 (most of Week 5).** Use the week's lead to finish Level 2 between Nov 23 and Dec 7, so Level 3 still starts Dec 14.
+
+### IAM AccessDenied drills (Level 2 start)
+
+Same loop as the Level 0 chaos, but for permissions. Claude quietly breaks one thing in the operator policy
+(`infra/access`, applied as `gt71`), you run `infra/level0` as `sre-lab-operator`, it fails with AccessDenied,
+and you find the cause from the error alone. Fix it, then `terraform plan` in `infra/access` must show no drift.
+
+The lesson: when the action **is** in the policy and it's still denied, check the **Resource** pattern and the
+**Condition**. A statement only counts when Action, Resource and Condition all match. Read the error's "because"
+part: `no identity-based policy allows` (implicit deny) vs `with an explicit deny` (someone wrote a Deny).
+
+Planned scenarios (don't read ahead of time): one Resource-pattern break, one Condition break, one explicit Deny,
+and one where the denied action is a side effect you wouldn't expect from the Terraform resource.
 
 ### Ongoing tracks (paused during the schedule, apart from interview stories)
 
