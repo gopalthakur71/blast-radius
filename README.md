@@ -62,7 +62,7 @@ stalls.
 | 8 | Idempotency, queue-backlog alarm |
 | 9 | ECS Fargate: compare with Kubernetes |
 | 10 | Distributed tracing with OpenTelemetry + Tempo or Jaeger: trace one slow request through ALB → app → RDS → SQS |
-| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM and blast-radius review |
+| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM (partly done 2026-11-21: non-admin `sre-lab-operator` in `infra/access`; still open: ABAC tag-scoping, `ModifyInstanceAttribute` hole) and blast-radius review |
 
 The lab stays on `t3.micro` for now, because the out-of-memory lessons need a 1 GiB box. Move to
 `t3.small` on spot at Level 2 if Docker needs it, and `t3.medium` on spot from Level 3, when the monitoring stack needs 4 GiB. Avoid leaving costly resources
