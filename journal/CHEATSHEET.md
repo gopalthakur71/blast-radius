@@ -104,6 +104,17 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
 - Where does a user's power come from? `list-attached-user-policies`, `list-user-policies` (inline),
   `list-groups-for-user` → `list-attached-group-policies`.
 - SSM landed you as the wrong Linux user? `aws ssm describe-sessions --state Active` → `Owner` = who started it.
+- **Creating a role takes `iam:CreateRole`; giving a role to a service takes `iam:PassRole`.** PassRole is checked
+  silently whenever you pick a role in a console dropdown (EC2 instance profile, Lambda execution role). On `*` it
+  is an escalation path: any powerful role that trusts EC2 can be put on your own server.
+
+## CloudTrail: who did what
+- `aws cloudtrail describe-trails`: is there a trail? (empty = only Event history, 90 days)
+- `aws cloudtrail get-trail-status --name sre-lab-trail`: `IsLogging`, last delivery to S3
+- `aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=StartSession`: last 90 days, quick
+- Trail files: `s3://sre-lab-cloudtrail-<account>/AWSLogs/<account>/CloudTrail/<region>/<yyyy>/<mm>/<dd>/`, every ~5 min
+- No file in a 5-minute window = no API calls then, not lost data
+- `aws cloudtrail validate-logs`: proves no log file was edited or deleted (needs log file validation on)
 
 ## 6. Write it down
 Copy `TEMPLATE.md`. Note the time of each thing you saw and did.
