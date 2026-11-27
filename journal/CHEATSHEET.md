@@ -10,6 +10,10 @@ Work top to bottom. Stop when you find where it breaks.
 > `ec2-user@ip-...` or `sh-5.2$` = the server. `localhost` means *this* machine. In PowerShell, `curl` is
 > `Invoke-WebRequest` (asks for `Uri:`): use `curl.exe`.
 
+> **Before every rebuild: check your home IP.** `curl.exe https://checkip.amazonaws.com` (from PowerShell).
+> Compare with `my_ip` in `infra/level0/terraform.tfvars` (it needs `/32` on the end). Changed? Edit it first,
+> or SSH/curl to the server will time out (security group drops you).
+
 ## 1. See the symptom yourself (what does the user see?)
 ```bash
 curl -i http://<ip>:8000/health
@@ -95,6 +99,10 @@ Terraform runs on Windows. Ansible ignores `ansible.cfg` in a world-writable fol
 User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <WHY>
 ```
 - **Who:** check it first. Is it the identity you expected? (`aws sts get-caller-identity`, `--profile`)
+- **`get-caller-identity` shows who the CLI is, not who Terraform is.** A `profile =` in the provider (level0:
+  `aws_profile = "gt"` in `terraform.tfvars`) beats `$env:AWS_PROFILE`. Operator runs need
+  `-var aws_profile=sre-lab-operator`. Proof of who really made a call: CloudTrail `Username`.
+- `$env:AWS_PROFILE` lives in **one window only**. A new PowerShell window starts as `gt` again.
 - **Action:** the exact permission name to look for in the policy.
 - **Why:** `no identity-based policy allows` = implicit deny (nothing said Allow).
   `with an explicit deny in ...` = someone wrote a `Deny`, which beats any Allow.
@@ -107,6 +115,54 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
 - **Creating a role takes `iam:CreateRole`; giving a role to a service takes `iam:PassRole`.** PassRole is checked
   silently whenever you pick a role in a console dropdown (EC2 instance profile, Lambda execution role). On `*` it
   is an escalation path: any powerful role that trusts EC2 can be put on your own server.
+- **Which statement decides?** Search the policy for the **action** name (the verb), then check that statement's
+  Action → Resource → Condition. Don't start from the target (the noun).
+- **Decode the long message:** `aws sts decode-authorization-message --encoded-message <text> --query DecodedMessage --output text`.
+  Read `explicitDeny` (key **and** value) and `matchedStatements` (`[]` = nothing matched). `context.conditions`
+  shows many keys AWS had, but **not all** (request tags didn't appear even when sent), so a missing key is a
+  clue, not proof.
+- **Compare the resource character by character** with the statement's pattern. `*` only covers the text
+  where it sits: `keypair/*` never matches `key-pair/sre-lab`.
+- **A failed apply doesn't roll back.** Fix the permission, rerun: Terraform adds only what's missing.
+- **Silent failures:** a tool can get AccessDenied, ignore it, and still say "complete" (Terraform's
+  termination-protection call). Only CloudTrail shows it: look for `errorCode` in the event.
+- **Permission is checked before state:** `UnauthorizedOperation` = fenced; `IncorrectInstanceState` = permission passed.
+- **Explicit deny → fix the request, not the Allow.** No Allow can beat it. First ask: can the request comply
+  (add the tag, change the setting)? Only loosen the Deny if the rule itself is wrong.
+- **`Null` condition:** `"aws:RequestTag/Owner": "true"` = true when the key is **missing**. The value is never checked.
+- **The operator can't read IAM** (`list-policies` → implicit deny): read the policy as `gt`.
+  `aws iam get-policy-version --policy-arn <arn> --version-id v1 --profile gt` (a new policy starts at `v1`;
+  `DefaultVersionId` from `list-policies --scope Local` says which one is live).
+- **Memory vs logs disagree? Trust the logs.** `lookup-events` by time window, sorted, shows the whole sequence.
+- **Denied action you never wrote in code? It's a side effect.** One Terraform resource = several API calls.
+  `aws_security_group` creates the group, then **revokes AWS's default allow-all egress rule**
+  (`RevokeSecurityGroupEgress`), so only rules in code exist. The error's first words say which step
+  ("revoking default IPv4 egress rule"). Look the resource up in the Terraform registry docs.
+- **Similar names are different resource types:** `security-group/*` ≠ `security-group-rule/*`. Match the
+  error's resource to the statement whose pattern really covers it, then add the action **there**.
+
+## ABAC: fencing by tag (operator policy, Nov 23)
+- Existing things: `aws:ResourceTag/Project`. New things: `aws:RequestTag/Project`. Both must be fenced.
+- Lock the tag too, or the fence is useless: `CreateTags` only with `ec2:CreateAction` (tagging while creating).
+- Before removing a permission, ask CloudTrail who uses it:
+  `aws cloudtrail lookup-events --lookup-attributes AttributeKey=EventName,AttributeValue=<Action>` → `userAgent`, `requestParameters`.
+  CloudTrail shows **usage, not necessity**: only a test proves a call is needed. Event history lags 5-15 min.
+- "resource" twice: ARNs in a policy statement ≠ Terraform `resource` blocks counted by `plan`.
+- **Tag lock side effect:** a new tag in `default_tags` → existing resources need `CreateTags` → **denied** for the
+  operator. Tags inside a create call are fine. So for the operator: **tag change = destroy + apply**.
+  (Plan `~` on existing resources = CreateTags calls coming; `+` = tags go on at creation.)
+- **Plan counts:** in state + code differs = change `~`; in code, not in state = add `+`; `data.` = lookup, never counted.
+- **After a failed apply:** `terraform state list` = what Terraform recorded (ignore `data.` lines: lookups, not
+  created). A resource whose create **failed partway** is in state but **tainted** → next plan `-/+` (destroy +
+  create), counted as 1 add + 1 destroy, not a change. Apply interrupted (Ctrl+C, sleep)? Also check AWS for
+  orphans Terraform never recorded.
+- **Destroy needs `-var` too.** Nov 26: destroy ran as gt71 (tfvars). `-auto-approve` skips the `yes`, and the
+  last look at the plan with it: disposable things only.
+
+## Git on Windows + WSL
+- WSL `git status` shows dozens of changed files = CRLF line endings (Windows `core.autocrlf=true`, WSL not).
+  Run Git from **PowerShell** only. Staged by mistake? `git reset` (unstages, keeps files).
+- `branch -d` refuses after a squash merge (or an unmerged PR!). Check `git diff main <branch> --stat`: empty → `-D`.
 
 ## CloudTrail: who did what
 - `aws cloudtrail describe-trails`: is there a trail? (empty = only Event history, 90 days)

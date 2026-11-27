@@ -25,6 +25,7 @@ provider "aws" {
   default_tags {
     tags = {
       Project   = "sre-lab"
+      Owner     = "Gopal Thakur"
       Level     = "0"
       ManagedBy = "terraform"
     }

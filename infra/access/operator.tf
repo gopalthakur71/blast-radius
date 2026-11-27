@@ -56,42 +56,105 @@ data "aws_iam_policy_document" "operator" {
     resources = ["*"]
   }
 
-  # Security group, its rules, the key pair, tags, and stopping/terminating instances.
-  # Only in our one region (aws:RequestedRegion), so nothing gets created somewhere you never look.
+  # ABAC (2026-11-23): every write below is fenced by the tag Project = sre-lab.
+  # Until today these actions ran on Resource "*" with only a region check, so the operator could
+  # change ANY security group or instance in us-east-1 (proved: added a rule to "not-the-lab").
+  # Three parts, all needed:
+  #   1. Existing things: touch them only if they ALREADY carry Project = sre-lab (aws:ResourceTag).
+  #   2. New things: create them only if the request PUTS Project = sre-lab on them (aws:RequestTag).
+  #   3. The tag itself: may be written only while creating something (ec2:CreateAction), never
+  #      afterwards, so nobody can relabel another project's resource as sre-lab ("tag laundering").
+  # Checked in CloudTrail first: Terraform sends all tags at creation and never calls CreateTags,
+  # DeleteTags, ModifySecurityGroupRules or ModifyInstanceMetadataOptions, so those are gone.
+  # The ARNs below all contain var.region, which replaces the old aws:RequestedRegion check.
+
+  # --- 1. Existing lab things only ---
   statement {
-    sid = "Ec2ChangeLabThingsInOneRegion"
+    sid = "Ec2ChangeOnlyThingsTaggedLab"
     actions = [
-      "ec2:CreateSecurityGroup",
       "ec2:DeleteSecurityGroup",
       "ec2:AuthorizeSecurityGroupIngress",
       "ec2:AuthorizeSecurityGroupEgress",
       "ec2:RevokeSecurityGroupIngress",
       "ec2:RevokeSecurityGroupEgress",
-      "ec2:ModifySecurityGroupRules",
-      "ec2:ImportKeyPair",
       "ec2:DeleteKeyPair",
-      "ec2:CreateTags",
-      "ec2:DeleteTags",
       "ec2:StartInstances",
       "ec2:StopInstances",
       "ec2:RebootInstances",
       "ec2:TerminateInstances",
-      "ec2:ModifyInstanceAttribute",
-      "ec2:ModifyInstanceMetadataOptions",
     ]
-    resources = ["*"]
+    resources = [
+      "${local.ec2_arn}:security-group/*",
+      "${local.ec2_arn}:key-pair/*",
+      "${local.ec2_arn}:instance/*",
+    ]
     condition {
       test     = "StringEquals"
-      variable = "aws:RequestedRegion"
-      values   = [var.region]
+      variable = "aws:ResourceTag/Project"
+      values   = ["sre-lab"]
     }
+  }
+
+  # Adding or removing a rule is ALSO checked against the rule itself (security-group-rule).
+  # A brand-new rule has no tags yet, so a tag check here would always fail. That's safe without one:
+  # the same call is checked against the rule's security group above, which must be tagged sre-lab.
+  statement {
+    sid = "Ec2RulesInsideLabGroups"
+    actions = [
+      "ec2:AuthorizeSecurityGroupIngress",
+      "ec2:AuthorizeSecurityGroupEgress",
+      "ec2:RevokeSecurityGroupIngress",
+      "ec2:RevokeSecurityGroupEgress",
+    ]
+    resources = ["${local.ec2_arn}:security-group-rule/*"]
+  }
+
+  # Termination protection only. Found in CloudTrail: Terraform's destroy first sends
+  # ModifyInstanceAttribute disableApiTermination=false, as a safety habit. Every other attribute
+  # (instanceType, userData, ...) is refused: that request doesn't carry this condition key, so the
+  # Allow doesn't match. Closes the Nov 21 hole: stop -> make it huge or change userData -> start.
+  # Not strictly needed: drill 2 (Nov 23) proved Terraform ignores a denial here and terminates anyway.
+  # Kept so routine destroys don't leave an UnauthorizedOperation in CloudTrail (a false alarm later).
+  statement {
+    sid       = "Ec2OnlyTurnOffTerminationProtectionOnLab"
+    actions   = ["ec2:ModifyInstanceAttribute"]
+    resources = ["${local.ec2_arn}:instance/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["sre-lab"]
+    }
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:Attribute/DisableApiTermination"
+      values   = ["false"]
+    }
+  }
+
+  # --- 2. New things must be born with Project = sre-lab ---
+  statement {
+    sid       = "Ec2CreateOnlyIfTaggedLab"
+    actions   = ["ec2:CreateSecurityGroup", "ec2:ImportKeyPair"]
+    resources = ["${local.ec2_arn}:security-group/*", "${local.ec2_arn}:key-pair/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["sre-lab"]
+    }
+  }
+
+  # A new security group is also checked against the VPC it goes into (the untagged default VPC).
+  statement {
+    sid       = "Ec2CreateSecurityGroupInAnyVpc"
+    actions   = ["ec2:CreateSecurityGroup"]
+    resources = ["${local.ec2_arn}:vpc/*"]
   }
 
   # Launching an instance touches several things at once (the instance, its disk, its network card,
   # the subnet, security group, key pair, image). AWS checks RunInstances against EACH of them.
-  # This statement covers the instance itself, and only allows small sizes (cost guard).
+  # The instance: small sizes only (cost guard) and born with the lab tag.
   statement {
-    sid       = "Ec2LaunchOnlySmallInstances"
+    sid       = "Ec2LaunchOnlySmallLabInstances"
     actions   = ["ec2:RunInstances"]
     resources = ["${local.ec2_arn}:instance/*"]
     condition {
@@ -99,10 +162,39 @@ data "aws_iam_policy_document" "operator" {
       variable = "ec2:InstanceType"
       values   = var.allowed_instance_types
     }
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["sre-lab"]
+    }
   }
 
-  # ...and this one covers everything else a launch touches. It has to be separate: the
-  # ec2:InstanceType check above only exists for the instance, so on a disk it would always fail.
+  # The disk: born with the lab tag too (CloudTrail shows Terraform tags it at launch).
+  statement {
+    sid       = "Ec2LaunchLabDisk"
+    actions   = ["ec2:RunInstances"]
+    resources = ["${local.ec2_arn}:volume/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["sre-lab"]
+    }
+  }
+
+  # Only with the lab's own security group and key pair, not another project's.
+  statement {
+    sid       = "Ec2LaunchWithLabGroupAndKey"
+    actions   = ["ec2:RunInstances"]
+    resources = ["${local.ec2_arn}:security-group/*", "${local.ec2_arn}:key-pair/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:ResourceTag/Project"
+      values   = ["sre-lab"]
+    }
+  }
+
+  # Shared things a launch needs that nobody tags: AWS's image, the default subnet, and the
+  # network card, which is created during the launch and gets no tags from Terraform.
   statement {
     sid     = "Ec2LaunchNeedsTheseToo"
     actions = ["ec2:RunInstances"]
@@ -110,10 +202,36 @@ data "aws_iam_policy_document" "operator" {
       "arn:aws:ec2:${var.region}::image/*",
       "${local.ec2_arn}:subnet/*",
       "${local.ec2_arn}:network-interface/*",
-      "${local.ec2_arn}:security-group/*",
-      "${local.ec2_arn}:key-pair/*",
-      "${local.ec2_arn}:volume/*",
     ]
+  }
+
+  # --- 3. The tag lock ---
+  # CreateTags only as part of creating something. No CreateTags or DeleteTags afterwards, so the
+  # Project tag can't be added to a foreign resource or removed from a lab one.
+  # (If level0 ever changes a tag on an existing resource, the apply will fail here: by design.)
+  statement {
+    sid       = "Ec2TagOnlyWhileCreating"
+    actions   = ["ec2:CreateTags"]
+    resources = ["${local.ec2_arn}:*/*"]
+    condition {
+      test     = "StringEquals"
+      variable = "ec2:CreateAction"
+      values = [
+        "RunInstances",
+        "CreateSecurityGroup",
+        "ImportKeyPair",
+        "AuthorizeSecurityGroupIngress",
+        "AuthorizeSecurityGroupEgress",
+      ]
+    }
+  }
+
+  # Turns the scrambled "Encoded authorization failure message" in an EC2 AccessDenied into
+  # readable JSON: which action, which resource, which statement failed. For debugging the fences.
+  statement {
+    sid       = "StsDecodeAccessDenied"
+    actions   = ["sts:DecodeAuthorizationMessage"]
+    resources = ["*"]
   }
 
   # ---------------------------------------------------------------- SSM -----
