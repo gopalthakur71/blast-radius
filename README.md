@@ -34,7 +34,7 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
 | 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | Done (2026-11-20): PRs #1-#4, health-check script + timer with retries (blip-tested), 5xx-per-minute parser (proved on chaos `s8`) |
-| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail, IAM AccessDenied drills) |
+| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail and ABAC tag fences done; all 4 IAM AccessDenied drills done 2026-11-27; next: Docker, starting with tag-scoping `ssm:StartSession`) |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
 | 5 | CI/CD: build → push image → deploy (GitHub Actions) | OIDC to AWS (no stored keys), Terraform remote state, automatic rollback when the post-deploy health check fails | 14 | 11–13 | |
@@ -62,7 +62,7 @@ stalls.
 | 8 | Idempotency, queue-backlog alarm |
 | 9 | ECS Fargate: compare with Kubernetes |
 | 10 | Distributed tracing with OpenTelemetry + Tempo or Jaeger: trace one slow request through ALB → app → RDS → SQS |
-| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM (partly done 2026-11-21: non-admin `sre-lab-operator` in `infra/access`; still open: ABAC tag-scoping, `ModifyInstanceAttribute` hole) and blast-radius review |
+| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM (partly done: non-admin `sre-lab-operator` in `infra/access` 2026-11-21; ABAC tag fences on EC2 + `ModifyInstanceAttribute` hole closed 2026-11-23; still open: tag-scope `ssm:StartSession`) and blast-radius review. **Admin bypass (found 2026-11-26):** move `account-guardrails` into an SCP (AWS Organizations) so admins are bound too; move gt71 off long-lived access keys to IAM Identity Center (SSO) with MFA and short sessions; CloudTrail alert on admin activity |
 
 The lab stays on `t3.micro` for now, because the out-of-memory lessons need a 1 GiB box. Move to
 `t3.small` on spot at Level 2 if Docker needs it, and `t3.medium` on spot from Level 3, when the monitoring stack needs 4 GiB. Avoid leaving costly resources
@@ -110,6 +110,22 @@ part: `no identity-based policy allows` (implicit deny) vs `with an explicit den
 
 Planned scenarios (don't read ahead of time): one Resource-pattern break, one Condition break, one explicit Deny,
 and one where the denied action is a side effect you wouldn't expect from the Terraform resource.
+All four done by 2026-11-27 (journal entries Nov 23, Nov 24, Nov 27).
+
+### Review: so old lessons don't fade
+
+Doing a drill once isn't enough; it fades within days. Spaced recall keeps it. Tracked in
+[journal/REVIEW.md](journal/REVIEW.md), which Claude updates every session.
+
+| What | When | Time |
+|---|---|---|
+| **Quiz:** 3 short questions on items that are due, answered from memory first, then checked in the journal | Start of every session | 3–5 min |
+| **Re-break:** Claude quietly breaks an old scenario as a new variant; ticket only, no hints, timed | Start of every 3rd session (server up) | 10–15 min |
+| **Explain-back:** today's lesson in 3–4 sentences | End of every session | 2 min |
+
+Right and quick → the item comes back later (3 days → 1 week → 3 weeks → 6 weeks). Wrong or slow → 3 days.
+The pool: all chaos scenarios, incidents and drills in `journal/`. Fix times go in REVIEW.md, which also gives
+interview material ("diagnosed it from the error alone in N minutes").
 
 ### Ongoing tracks (paused during the schedule, apart from interview stories)
 
