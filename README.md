@@ -62,7 +62,7 @@ stalls.
 | 8 | Idempotency, queue-backlog alarm |
 | 9 | ECS Fargate: compare with Kubernetes |
 | 10 | Distributed tracing with OpenTelemetry + Tempo or Jaeger: trace one slow request through ALB → app → RDS → SQS |
-| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM (partly done: non-admin `sre-lab-operator` in `infra/access` 2026-11-21; ABAC tag fences on EC2 + `ModifyInstanceAttribute` hole closed 2026-11-23; still open: tag-scope `ssm:StartSession`) and blast-radius review. **Admin bypass (found 2026-11-26):** move `account-guardrails` into an SCP (AWS Organizations) so admins are bound too; move gt71 off long-lived access keys to IAM Identity Center (SSO) with MFA and short sessions; CloudTrail alert on admin activity |
+| 11 | AWS FIS on the whole system, incident roles, on-call simulation, least-privilege IAM (partly done: non-admin `sre-lab-operator` in `infra/access` 2026-11-21; ABAC tag fences on EC2 + `ModifyInstanceAttribute` hole closed 2026-11-23; `ssm:StartSession` tag-scoped 2026-11-27) and blast-radius review. **Admin bypass (found 2026-11-26):** move `account-guardrails` into an SCP (AWS Organizations) so admins are bound too; move gt71 off long-lived access keys to IAM Identity Center (SSO) with MFA and short sessions; CloudTrail alert on admin activity |
 
 The lab stays on `t3.micro` for now, because the out-of-memory lessons need a 1 GiB box. Move to
 `t3.small` on spot at Level 2 if Docker needs it, and `t3.medium` on spot from Level 3, when the monitoring stack needs 4 GiB. Avoid leaving costly resources

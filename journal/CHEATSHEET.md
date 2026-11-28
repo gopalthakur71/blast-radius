@@ -12,7 +12,8 @@ Work top to bottom. Stop when you find where it breaks.
 
 > **Before every rebuild: check your home IP.** `curl.exe https://checkip.amazonaws.com` (from PowerShell).
 > Compare with `my_ip` in `infra/level0/terraform.tfvars` (it needs `/32` on the end). Changed? Edit it first,
-> or SSH/curl to the server will time out (security group drops you).
+> or SSH/curl to the server will time out (security group drops you). Editing tfvars changes nothing until
+> `terraform apply`. "Apply complete" = did what the file said, not that the file was right: re-check `checkip`.
 
 ## 1. See the symptom yourself (what does the user see?)
 ```bash
@@ -138,6 +139,12 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
   `aws_security_group` creates the group, then **revokes AWS's default allow-all egress rule**
   (`RevokeSecurityGroupEgress`), so only rules in code exist. The error's first words say which step
   ("revoking default IPv4 egress rule"). Look the resource up in the Terraform registry docs.
+- **One call, two resources, both must pass:** `StartSession` = instance + session document; rule changes
+  (`Authorize*`/`Revoke*`/`ModifySecurityGroupRules`) = group + rule. A tag condition in a statement that lists
+  both fails for the untagged one → split into one statement per resource. Error moved from `security-group/` to
+  `security-group-rule/`? The first check passed; fix the next one.
+- **Before adding a permission: does it add power?** Compare with what's already allowed on the same resources
+  (Modify = Revoke + Authorize in one step → no new power, fence still on the group).
 - **Similar names are different resource types:** `security-group/*` ≠ `security-group-rule/*`. Match the
   error's resource to the statement whose pattern really covers it, then add the action **there**.
 

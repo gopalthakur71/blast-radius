@@ -32,7 +32,8 @@ close it and write 3 lines from memory: symptom, what `dmesg` showed, the fix. I
 | Drill 1: resource pattern (`keypair`) | 2026-11-23-level2-abac-tag-scoping.md | never | – | – | 2026-12-04 |
 | Drill 2: condition, silent failure | 2026-11-23-level2-abac-tag-scoping.md | never | – | – | 2026-12-04 |
 | Drill 3: explicit deny (guardrail) | 2026-11-24-level2-accessdenied-drill3.md | never | – | – | 2026-12-07 |
-| Drill 4: side effect, tainted | 2026-11-27-level2-accessdenied-drill4.md | 2026-11-27 | learned | 3 d | 2026-11-30 |
+| StartSession fence + ModifySecurityGroupRules incident | 2026-11-27-level2-ssm-startsession-modify-rules.md | 2026-11-27 | guided | 3 d | 2026-11-30 |
+| Drill 4: side effect, tainted | 2026-11-27-level2-accessdenied-drill4.md | 2026-11-27 | guided (needed hints) | 3 d | 2026-11-30 |
 
 Away Dec 8-13: nothing is due then; anything that falls due moves to Dec 14.
 
@@ -40,3 +41,4 @@ Away Dec 8-13: nothing is due then; anything that falls due moves to Dec 14.
 One line per review: date, item, quiz or re-break, result, minutes.
 
 - 2026-11-27: list created. OOM kill: couldn't recall the fix → homework.
+- 2026-11-27: drill 4 explain-back: why-revoke right, resource-type matching missing.
