@@ -65,7 +65,11 @@ data "aws_iam_policy_document" "operator" {
   #   3. The tag itself: may be written only while creating something (ec2:CreateAction), never
   #      afterwards, so nobody can relabel another project's resource as sre-lab ("tag laundering").
   # Checked in CloudTrail first: Terraform sends all tags at creation and never calls CreateTags,
-  # DeleteTags, ModifySecurityGroupRules or ModifyInstanceMetadataOptions, so those are gone.
+  # DeleteTags or ModifyInstanceMetadataOptions, so those are gone.
+  # ModifySecurityGroupRules was removed on the same evidence and ADDED BACK 2026-11-27: CloudTrail
+  # had never seen it because every session was a fresh build. Changing my_ip on a live lab
+  # modifies the existing rules in place -> denied. CloudTrail shows usage, not necessity.
+  # No new power: Authorize + Revoke on the same tagged groups could already do the same thing.
   # The ARNs below all contain var.region, which replaces the old aws:RequestedRegion check.
 
   # --- 1. Existing lab things only ---
@@ -73,6 +77,7 @@ data "aws_iam_policy_document" "operator" {
     sid = "Ec2ChangeOnlyThingsTaggedLab"
     actions = [
       "ec2:DeleteSecurityGroup",
+      "ec2:ModifySecurityGroupRules",
       "ec2:AuthorizeSecurityGroupIngress",
       "ec2:AuthorizeSecurityGroupEgress",
       "ec2:RevokeSecurityGroupIngress",
@@ -101,6 +106,7 @@ data "aws_iam_policy_document" "operator" {
   statement {
     sid = "Ec2RulesInsideLabGroups"
     actions = [
+      "ec2:ModifySecurityGroupRules",
       "ec2:AuthorizeSecurityGroupIngress",
       "ec2:AuthorizeSecurityGroupEgress",
       "ec2:RevokeSecurityGroupIngress",
@@ -245,10 +251,21 @@ data "aws_iam_policy_document" "operator" {
 
   # Session Manager: open a shell on lab instances.
   statement {
-    sid     = "SsmStartSession"
+    sid     = "SsmStartSessionOnLabInstances"
     actions = ["ssm:StartSession"]
     resources = [
       "${local.ec2_arn}:instance/*",
+    ]
+    condition {
+      test     = "StringEquals"
+      variable = "ssm:ResourceTag/Project"
+      values   = ["sre-lab"]
+    }
+  }
+  statement {
+    sid     = "SsmStartSessionWithRunAsDocument"
+    actions = ["ssm:StartSession"]
+    resources = [
       "arn:aws:ssm:${var.region}:${local.account_id}:document/SSM-SessionManagerRunShell",
     ]
   }
