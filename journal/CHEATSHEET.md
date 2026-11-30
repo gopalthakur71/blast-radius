@@ -170,6 +170,16 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
 - WSL `git status` shows dozens of changed files = CRLF line endings (Windows `core.autocrlf=true`, WSL not).
   Run Git from **PowerShell** only. Staged by mistake? `git reset` (unstages, keeps files).
 - `branch -d` refuses after a squash merge (or an unmerged PR!). Check `git diff main <branch> --stat`: empty → `-D`.
+  Empty = same **files**, not same commits (squash makes a new commit ID).
+- After merging a PR, delete the branch in **both** places: `git branch -D x` (laptop) + `git push origin --delete x` (GitHub).
+- `git fetch --prune` only removes laptop copies of branches **already gone** on GitHub. Ask GitHub live: `git ls-remote --heads origin`.
+- Old branch, `main` moved on (diff useless)? Proof it's merged: `gh pr list --state all --json headRefName,state,headRefOid`
+  → `MERGED` and `headRefOid` = the `ls-remote` tip (nothing pushed after the merge).
+- "Up to date with 'origin/main'" = with the copy from the last fetch, not with GitHub right now.
+
+## "Nothing found" is proof only if you looked in the right place
+- `describe-*` looks in **one region** (your profile's: `aws configure get region`), **one account** (`aws sts get-caller-identity`).
+- Tag keys and values are **case-sensitive**: `SRE-lab` ≠ `sre-lab`, `project` ≠ `Project`. A typo returns empty, no error.
 
 ## CloudTrail: who did what
 - `aws cloudtrail describe-trails`: is there a trail? (empty = only Event history, 90 days)
@@ -179,5 +189,13 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
 - No file in a 5-minute window = no API calls then, not lost data
 - `aws cloudtrail validate-logs`: proves no log file was edited or deleted (needs log file validation on)
 
+## Ansible hangs at the first task (Gathering Facts)
+Hang = timeout somewhere. Split the layers, from the laptop:
+1. `(Invoke-RestMethod https://checkip.amazonaws.com).Trim()` = `my_ip` in tfvars? (no → SG drops you)
+2. `Test-NetConnection <ip> -Port 22` → `TcpTestSucceeded : True` = network + SG fine
+3. WSL: `ssh -i ~/.ssh/sre-lab ec2-user@<ip> uptime` works = server + SSH fine → the problem is Ansible on my side
+4. WSL: `ps aux | grep -E "ansible|ssh" | grep -v grep` → `ssh: /root/.ansible/cp/<id> [mux]` left by an
+   interrupted run (shared SSH connection that never went idle) → `kill <pid>`, re-run
+- No `PLAY RECAP` = the run was cut off. Re-run: `changed=0` proves the earlier run had finished. (Nov 29)
 ## 6. Write it down
 Copy `TEMPLATE.md`. Note the time of each thing you saw and did.

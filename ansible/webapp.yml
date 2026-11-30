@@ -43,6 +43,21 @@
         mode: "0440"
         validate: /usr/sbin/visudo -cf %s
 
+    - name: Create the Linux user for admin user
+      ansible.builtin.user:
+        name: gt71
+        shell: /bin/bash
+        create_home: true
+
+    - name: Let the admin user(gt71) as use sudo
+      ansible.builtin.copy:
+        dest: /etc/sudoers.d/gt71
+        content: "gt71 ALL=(ALL) NOPASSWD:ALL\n"
+        owner: root
+        group: root
+        mode: "0440"
+        validate: /usr/sbin/visudo -cf %s
+
     # --- 2. App code + its own virtualenv in /opt/webapp -------------------------
 
     - name: Create the app and data folders
