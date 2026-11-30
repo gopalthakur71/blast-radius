@@ -21,3 +21,9 @@ variable "allowed_instance_types" {
   type        = list(string)
   default     = ["t3.micro", "t3.small", "t3.medium"]
 }
+
+variable "admin_private_tags" {
+  description = "Tags on the admin user (gt71) that must not be in a public repo, e.g. the access-key description tag (key = access key ID). Set in the git-ignored terraform.tfvars."
+  type        = map(string)
+  default     = {}
+}
