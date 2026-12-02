@@ -1,6 +1,6 @@
 # gt71 into Terraform (import), gt71 Run As works. Level 2, 2026-11-30
 
-**Status:** 16:03-17:22 (79 min). Branch `ssm-runas-gt71`, uncommitted at time of writing.
+**Status:** done. 16:03-17:35 (92 min). Squash-merged as `1b7b17c`; lab destroyed (7/7, predicted ✔).
 **Logged in with:** laptop CLI `gt` (level0 apply, `infra/access` import + applies, SSM session); WSL Ansible.
 
 ## 1. Rebuild

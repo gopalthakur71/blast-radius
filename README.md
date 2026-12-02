@@ -34,7 +34,7 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
 | 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | Done (2026-11-20): PRs #1-#4, health-check script + timer with retries (blip-tested), 5xx-per-minute parser (proved on chaos `s8`) |
-| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail and ABAC tag fences done; all 4 IAM AccessDenied drills done 2026-11-27; `ssm:StartSession` tag-scoped 2026-11-27; gt71 imported into Terraform + gt71 Run As 2026-11-30; next: Docker) |
+| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail and ABAC tag fences done; all 4 IAM AccessDenied drills done 2026-11-27; `ssm:StartSession` tag-scoped 2026-11-27; gt71 imported into Terraform + gt71 Run As 2026-11-30; Docker started 2026-12-01: first `app/Dockerfile`, runs locally in WSL) |
 | 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
 | 5 | CI/CD: build → push image → deploy (GitHub Actions) | OIDC to AWS (no stored keys), Terraform remote state, automatic rollback when the post-deploy health check fails | 14 | 11–13 | |
@@ -96,7 +96,7 @@ included, so a few missed days don't move the end date.
 
 - **1 March is the Kubernetes decision point.** To skip it, move Level 8 to Mar 1–7 and the game day to Mar 8–21.
 - **The SLO run needs 7 unbroken days.** If you're away for the load test, move it a week.
-- **Away Dec 8–13 (most of Week 5).** Use the week's lead to finish Level 2 between Nov 23 and Dec 7, so Level 3 still starts Dec 14.
+- **Away Dec 6–13 (changed 2026-12-01, was Dec 8–13).** Not squeezing Level 2 to fit: Dec 2–5 for the Docker fix, PR and ECR; memory limits and container OOM from Dec 14; Level 3 starts once Level 2 is done (the stall allowance covers the shift).
 
 ### IAM AccessDenied drills (Level 2 start)
 
@@ -117,12 +117,16 @@ All four done by 2026-11-27 (journal entries Nov 23, Nov 24, Nov 27).
 Doing a drill once isn't enough; it fades within days. Spaced recall keeps it. Tracked in
 [journal/REVIEW.md](journal/REVIEW.md), which Claude updates every session.
 
+Refreshers are woven into normal sessions, never a separate block or "review day".
+
 | What | When | Time |
 |---|---|---|
-| **Quiz:** 3 short questions on items that are due, answered from memory first, then checked in the journal | Start of every session | 3–5 min |
-| **Re-break:** Claude quietly breaks an old scenario as a new variant; ticket only, no hints, timed | Start of every 3rd session (server up) | 10–15 min |
+| **Hook question:** a Docker step touches an old lesson (e.g. container OOM ↔ the Oct 30 OOM), so the refresher is asked right there, from memory first | During the work | ~2 min |
+| **Peppered quiz:** any due item, asked at natural pauses (waits for `apply`, `docker build`, Ansible, between steps) | Throughout the session | ~2 min each |
+| **Docker twin re-break:** Claude quietly breaks the Docker version of an old lesson; ticket only, no hints, timed | Every 3rd session (server up) | 10–15 min |
 | **Explain-back:** today's lesson in 3–4 sentences | End of every session | 2 min |
 
+At most 2–3 refreshers per session; anything due that doesn't fit rolls over to the next one.
 Right and quick → the item comes back later (3 days → 1 week → 3 weeks → 6 weeks). Wrong or slow → 3 days.
 The pool: all chaos scenarios, incidents and drills in `journal/`. Fix times go in REVIEW.md, which also gives
 interview material ("diagnosed it from the error alone in N minutes").
