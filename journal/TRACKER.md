@@ -62,3 +62,7 @@ Claude updates this at the end of every session. "Sessions" counts practice sess
   **Next:** recall of today; prove the 500 with `docker exec ... id` / `ls -ld`; fix; `.dockerignore`, buildx; commit + PR `docker-basics`; ECR. Before Dec 6.
 - **2026-12-02** (75 min): Docker, Linux (ownership, primary vs supplementary groups, `&&`). Proved and fixed the open 500 (`/opt/webapp` root-owned, app runs as webapp): `mkdir data && chown webapp:webapp`, code stays root. `.dockerignore` added. Nothing on AWS.
   **Next:** (buildx installed off the clock) rebuild with BuildKit; commit + PR `docker-basics`; ECR. Before Dec 6.
+- **2026-12-02 pm** (30 min; day 105 min): Docker, Git. BuildKit rebuild (own cache, 7 steps, same image ID), committed and pushed `docker-basics`, PR #11 opened. Nothing on AWS.
+  **Next:** merge PR #11; ECR (repo in Terraform, operator policy for ECR, `docker login`, push). Before Dec 6.
+- **2026-12-03** (117 min so far, paused 13:53): Git (stash, working directory vs branch, squash vs `-d`, `fetch --prune`), Terraform (new stack, plan vs refresh, tainted / `untaint`), AWS (ECR, IAM least privilege by AccessDenied). ECR repo `webapp` (IMMUTABLE, scan on push) in new `infra/registry`, created by operator; operator policy: create+tag only `webapp` born tagged, read only `webapp`, no delete.
+  **Next:** `git status` + commit checkpoint on `ecr` (which file must not be committed?); `docker login` (expect `ecr:GetAuthorizationToken` on `*`), push image tagged with commit ID; PR. Before Dec 6.
