@@ -346,4 +346,23 @@ data "aws_iam_policy_document" "operator" {
     ]
     resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
   }
+  statement {
+    sid = "EcrLoginToken"
+    actions = [
+      "ecr:GetAuthorizationToken"
+    ]
+    resources = ["*"] #Login token is registry-wide, it can not be scoped to a repo
+  }
+  statement {
+    sid = "EcrPushWebapp"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+      "ecr:BatchGetImage" # docker push checks the manifest first (HEAD)
+    ]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
+  }
 }
