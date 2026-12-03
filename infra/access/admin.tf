@@ -12,7 +12,7 @@ resource "aws_iam_user" "admin" {
   # admin_private_tags holds the access-key description tag (its key is the access key ID),
   # which stays out of the repo: the value lives in the git-ignored terraform.tfvars.
   tags = merge(
-    { gopal = "ijor", SSMSessionRunAs = "gt71"  },
+    { gopal = "ijor", SSMSessionRunAs = "gt71" },
     var.admin_private_tags,
   )
 

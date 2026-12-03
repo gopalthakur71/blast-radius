@@ -326,4 +326,43 @@ data "aws_iam_policy_document" "operator" {
     actions   = ["cloudtrail:LookupEvents"]
     resources = ["*"]
   }
+
+  #Create ECR repository with name webapp
+  statement {
+    sid       = "EcrCreateOnlyIfTaggedLab"
+    actions   = ["ecr:CreateRepository", "ecr:TagResource"]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
+    condition {
+      test     = "StringEquals"
+      variable = "aws:RequestTag/Project"
+      values   = ["sre-lab"]
+    }
+  }
+  statement {
+    sid = "EcrReadWebappRepo"
+    actions = [
+      "ecr:DescribeRepositories",
+      "ecr:ListTagsForResource"
+    ]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
+  }
+  statement {
+    sid = "EcrLoginToken"
+    actions = [
+      "ecr:GetAuthorizationToken"
+    ]
+    resources = ["*"] #Login token is registry-wide, it can not be scoped to a repo
+  }
+  statement {
+    sid = "EcrPushWebapp"
+    actions = [
+      "ecr:BatchCheckLayerAvailability",
+      "ecr:InitiateLayerUpload",
+      "ecr:UploadLayerPart",
+      "ecr:CompleteLayerUpload",
+      "ecr:PutImage",
+      "ecr:BatchGetImage" # docker push checks the manifest first (HEAD)
+    ]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
+  }
 }
