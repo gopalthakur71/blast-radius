@@ -95,6 +95,24 @@ ansible-playbook -i inventory.ini webapp.yml --diff           # DO: fix it, show
 Files on `/mnt/e` (Windows NTFS) show as `rwxrwxrwx root root` in WSL. Terraform's `file_permission` does nothing when
 Terraform runs on Windows. Ansible ignores `ansible.cfg` in a world-writable folder.
 
+## Exit codes: curl and containers (Dec 30)
+| Code | From | Means | Check next |
+|---|---|---|---|
+| 0 | curl | Got an answer (even a 500 is an answer) | the status code: `curl -i` |
+| 7 | curl | Could not connect: nothing is listening (refused) | `docker ps -a`, `ss -tlnp` |
+| 28 | curl | Timed out: no reply at all | security group |
+| 52 | curl | Connected, then closed with no answer: the app died mid-request | `docker ps -a`, `dmesg` |
+| 137 | container | 128 + 9 = SIGKILL. Says *killed*, not *who* | the two commands below |
+
+- Was it OOM? `sudo dmesg | grep -i "out of memory"` and
+  `sudo docker inspect webapp --format '{{.State.OOMKilled}} {{.State.ExitCode}}'`
+- `Memory cgroup out of memory` = the container hit its own `-m` limit. Plain `Out of memory` = the whole server ran out.
+- `anon-rss` = real RAM holding the app's data. A leak shows up here.
+- Leak or not? Graph memory over time: steady climb = leak, up and down with traffic = spike, flat near the limit = limit too small.
+- Stayed dead? `sudo docker inspect webapp --format '{{.HostConfig.RestartPolicy.Name}}'` (default `no`). A restart is recovery, not a fix.
+- `docker run [options] IMAGE [command]`: options go **before** the image.
+- After every `terraform destroy`: `terraform state list` must print nothing.
+
 ## AWS AccessDenied: reading the error
 ```
 User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <WHY>
@@ -188,6 +206,32 @@ User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <
 - Trail files: `s3://sre-lab-cloudtrail-<account>/AWSLogs/<account>/CloudTrail/<region>/<yyyy>/<mm>/<dd>/`, every ~5 min
 - No file in a 5-minute window = no API calls then, not lost data
 - `aws cloudtrail validate-logs`: proves no log file was edited or deleted (needs log file validation on)
+- Records **AWS API calls only**. SSH logins are inside the OS (`/var/log/auth.log`, `journalctl`), invisible to AWS.
+  SSM sessions **do** show (`StartSession` is an API call).
+- In an outage it answers "did anyone change anything just before?" (SG, instance type, IAM). For hardware or OOM
+  it usually shows nothing, so check it second, not first.
+
+## EC2 "status check failed" (on-call, first 5 minutes)
+1. Acknowledge the page (or it escalates). Open the client's runbook if there is one.
+2. User impact? Hit the site yourself. Sets the urgency and what you tell the client.
+3. **Which** check failed?
+   - **System** check = AWS side (host, power, network). Fix: **stop + start** (moves to new hardware;
+     a reboot stays on the same host). Check the AWS Health Dashboard.
+   - **Instance** check = inside the OS (OOM, disk full, kernel panic, network config). No SSH/SSM? Console:
+     **Get system log** / **Get instance screenshot**. Often fixed by a reboot.
+4. CloudWatch by default has CPU, network, disk I/O. **No memory, no disk space %** (needs the CloudWatch agent).
+5. Update the ticket within SLA; escalate to the senior if not fixed in the agreed window.
+
+**Before stop + start, check what you'd lose** (reboot keeps all of this; stop/start doesn't):
+- **Instance store** data is wiped. Only on types with local disks (`d` in the name: `m5d`, `c5d`, `i3`, `i4i`).
+  `t2`/`t3` have **none**: their 8 GiB root is **EBS**, which survives. (`g4dn.xlarge`: 125 GB NVMe instance store.)
+  Has it? EC2 → Instance Types → the type → "Instance storage". **Using it?** On the box: `lsblk` (model
+  "Amazon EC2 NVMe Instance Storage") + `df -h` (is it mounted, anything on it?). Has ≠ uses.
+- **Public IP** changes unless it's an **Elastic IP** → DNS pointing at the old IP breaks. Fastest: the instance's
+  Details/Networking tab, "Elastic IP addresses" field (or the Elastic IPs page, "Associated instance").
+  (Behind a load balancer the instance IP doesn't matter.)
+- **Spot**: AWS may not have capacity to start it again.
+- It's a client's server: you didn't design it, so check, don't assume best practice was followed.
 
 ## Ansible hangs at the first task (Gathering Facts)
 Hang = timeout somewhere. Split the layers, from the laptop:

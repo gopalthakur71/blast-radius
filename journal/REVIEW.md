@@ -17,9 +17,9 @@ Claude picks which due items to ask from "Next due" (most overdue first) and upd
 
 | Item | Journal | Docker hook | Last reviewed | Result | Gap | Next due |
 |---|---|---|---|---|---|---|
-| OOM kill (Level 0) | 2026-10-30-level0-oom-kill.md | Container memory limit, exit 137, `OOMKilled` in `docker inspect` | 2026-12-01 | half (hook from `docker stop`): remembered SIGKILL, not `dmesg` "Out of memory: Killed process" | 3 d | 2026-12-04 |
+| OOM kill (Level 0) | 2026-10-30-level0-oom-kill.md | Container memory limit, exit 137, `OOMKilled` in `docker inspect` | 2026-12-30 | right (container twin): 137 = 128 + 9, OOM killer, `dmesg` from memory; restart ≠ fix | 1 wk | 2027-01-06 |
 | Chaos `bad_execstart` (203/EXEC) | 2026-11-09-level0-bad-execstart.md | Container `exec format error` / wrong `CMD` path | 2026-12-01 | meaning right ("systemd couldn't start the program"); mixed in strace from s8, cause (typo uvicron) not mentioned | 1 wk | 2026-12-14 (Dec 8-13 away) |
-| Chaos `stop_service` | 2026-11-10-level0-stop-service.md | `--restart` policy vs systemd `Restart=` | 2026-12-01 | skipped (no answer) | 3 d | 2026-12-04 |
+| Chaos `stop_service` | 2026-11-10-level0-stop-service.md | `--restart` policy vs systemd `Restart=` | 2026-12-30 | right (container OOM hook): systemd restarted it on Oct 30, nothing did today; thought no daemon was running | 3 d | 2027-01-02 |
 | Drift: SSH opened in console (`plan`) | 2026-11-10-level0-drift-ssh-open.md | Opening the container port in the SG: Terraform, not console | never | – | – | 2026-12-02 |
 | Chaos `s8` (EACCES, chown) | 2026-11-12-level0-s8-permission-denied.md | Volume owned by root, container runs as non-root | 2026-12-01 | half (hook from pip Errno 13): knew EACCES came from strace, not the incident or fix | 3 d | 2026-12-04 |
 | Chaos `s9` (no exec bit) | 2026-11-13-level0-s9-no-exec-bit.md | Entrypoint script without exec bit in the image | never | – | – | 2026-12-02 |
@@ -38,10 +38,12 @@ Claude picks which due items to ask from "Next due" (most overdue first) and upd
 | Terraform import + authoritative `tags` (gt71) | 2026-11-30-level2-gt71-import-run-as.md | Importing a hand-made ECR repo | never | explain-back: tags reason wrong (said "for the fence") | – | 2026-12-02 |
 | Docker: build vs run (`CMD` at run, exit 2 vs 127) | 2026-12-01-level2-docker-first-image.md | – | never | – | – | 2026-12-02 |
 | Docker: layer cache cascade, order by change rate | 2026-12-01-level2-docker-first-image.md | – | 2026-12-02 | partly (said "error"; cascade right on follow-up) | 3 d | 2026-12-05 |
-| Terraform: `plan` reads only what is in state (refresh); permission checked per call; `untaint` vs replace | 2026-12-03 (journal pending) | – | 2026-12-03 | learned (plan passed with no ECR rights, then failed on refresh once repo was in state) | – | 2026-12-14 (Dec 6-13 away) |
-| Docker: `0.0.0.0` vs `127.0.0.1` vs `-p` vs SG | 2026-12-01-level2-docker-first-image.md | – | never | – | – | 2026-12-02 |
+| Terraform: `plan` reads only what is in state (refresh); permission checked per call; `untaint` vs replace | 2026-12-03-level2-ecr-push-least-privilege.md | – | 2026-12-30 | half: said matched "with the state file"; it asks AWS (refresh) | 3 d | 2027-01-02 |
+| Docker: `0.0.0.0` vs `127.0.0.1` vs `-p` vs SG | 2026-12-01-level2-docker-first-image.md | – | 2026-12-30 | right: 8080 timeout = SG; needed the left/right `-p` format shown | 3 d | 2027-01-02 |
 | VPC: public subnet = route table `0.0.0.0/0 → igw` (IGW on the VPC) | 2026-12-01-level2-docker-first-image.md | ECR pull from a private subnet needs NAT or VPC endpoints | 2026-12-01 | missed (named SG + NACL only) | 3 d | 2026-12-04 |
 | VPC: SG stateful vs NACL stateless (ephemeral 1024-65535, rule order) | 2026-12-01-level2-docker-first-image.md | Container port reachable on host but times out from outside | 2026-12-01 | missed (restated the question) | 3 d | 2026-12-04 |
+| Container OOM + restart policy (cgroup vs server OOM, 52 vs 7, leak vs spike vs small limit) | 2026-12-30-level2-container-oom-restart-policy.md | – | never | learned Dec 30 | – | 2027-01-02 |
+| SG vs its rules as separate resources (why a `my_ip` change doesn't touch the SG) | 2026-12-30-level2-container-oom-restart-policy.md | – | 2026-12-30 | skipped twice, answer given | 3 d | 2027-01-02 |
 
 Away Dec 6-13: nothing is due then; anything that falls due moves to Dec 14.
 
@@ -62,3 +64,8 @@ One line per review: date, item, quiz or re-break, result, minutes.
 - 2026-12-02 pm: layer cache quiz (why `COPY main.py` below pip): said moving it up would error (build vs run mixed in); follow-up "everything rebuilds" right. ~3 min.
 - 2026-12-02 pm: explain-back: BuildKit "faster" (was the cache), "image smaller" (was the build context), "pushed to main" (branch + open PR). Why `/opt/webapp` root-owned: half (missed "build runs as root until `USER`").
 - 2026-12-03: drill 4 hook (`ecr:TagResource` on create) ✔ + tainted ✔; drill 2 hook (read under `aws:RequestTag`) missed; ABAC "why born tagged" half; plan-vs-refresh learned. No explain-back yet (paused 13:53).
+- 2026-12-03 pm: least privilege "why not `ecr:*`": principle right, concrete harm missing (given). Explain-back: stack reasons right (cost emphasis backwards), statements named without whys, how-found missing. Full recap moved to start of Dec 4 at my request.
+- 2026-12-04 am: Dec 3 recap (plan vs refresh): first half ✔, second half mixed "mismatch" + taint into the failure; retry still merged A (read AccessDenied) and B (taint → replace); model answer given. Drift follow-up ✔. PassRole hook: said "AWS checks the roles / PassRole" for pull time; launch (operator, PassRole) vs pull (role `web`) given. Operator keys on server: least privilege ✔, expiring creds missing. `-var aws_profile` hook: identity ✔, command forgotten. ~15 min.
+- 2026-12-22: iconaeo prune check (~80 min, mine): reasoned well from evidence (asked to check earlier runs before concluding, guessed "parent" chain). "Why not `prune -af` every night?": answered same session, said `-a` = all unused (it adds internal/frontend types) and that chains block it (they don't without `until`); missed the trade-off (cache = deploy speed + no PyPI/npm dependency), which was in my own Dec 16 journal. Model answer given. Re-ask later.
+- 2026-12-22: Dec 4 explain-back (asked for a "what" recap first, 18-day gap). Operator keys on server: "worst thing, docs say no", no concrete harm, word "instance profile" missing; 3 reasons given (blast radius, never-expiring keys, CloudTrail attribution). Why role `web`: users vs resources roughly ✔; missed "AWS checks the caller's credentials = assumed-role web, even with gt71 logged in"; role = identity without permanent keys + trust policy. Re-ask both.
+- 2026-12-30: server credentials hook (`docker login`): "the server's role" ✔. OOM twin ✔ (137, OOM killer, `dmesg`). Why no restart: systemd vs Docker ✔, missed that `dockerd` runs with policy `no`. "`restarts=1`, so it's fixed?" ✔ (missed twice in Nov). Refresh half. SG vs rules skipped. Explain-back: full and in order; missing destroy cut short, Ansible vs Docker, daemon not started.
