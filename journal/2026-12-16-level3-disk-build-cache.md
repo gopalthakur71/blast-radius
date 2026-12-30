@@ -1,6 +1,6 @@
-# Disk at 81% on iconaeo: Docker build cache. Level 3 (early look), 2026-12-16
+# Disk at 81% on a live server: Docker build cache. Level 3 (early look), 2026-12-16
 
-**Scenario:** first look at my own production Grafana (interview prep). Real server, so measure only, nothing broken on purpose.
+**Scenario:** first look at the Grafana dashboard of a live server I run. Real server, so measure only, nothing broken on purpose.
 **Time:** 12:54-13:55 (61 min), 14:28-15:04 (36 min); check on 2026-12-22 from 11:16. **Status:** fix **proven** (Dec 17 deploy freed 11.33 GB); no change needed to `deploy.sh`.
 
 ## Symptom
@@ -29,17 +29,16 @@ Not confirmed: whether Docker trims this cache by itself when the disk is tight 
 
 ## Dead ends
 - "Old images fill the disk": close, but the script already handles them.
-- "Logs": only ~5 GB is left for Linux, logs and everything else. Compose sets no log limit, so still worth checking.
+- "Logs": only ~5 GB is left for Linux, logs and everything else. Still worth checking.
 
 ## Fix (merged, waiting for a deploy)
-Worktree `E:\iconaeo-cache-fix`, branch `fix/build-cache-cleanup`, from `origin/main`. Add to the end of `scripts/deploy.sh`,
+Added to the end of the deploy script,
 below `docker image prune`:
 ```
 echo "[deploy] pruning build cache unused for 7 days..."
 docker builder prune -f --filter until=168h | tail -1 || true
 ```
-Commit `66fb150`, PR #30, merged 14:52 IST, tests on `main` green. The server syncs to `main` before running `deploy.sh`,
-so the next deploy is the first to use it. Today's scheduled deploy (14:25-14:30 IST) ran before the merge, with the old script.
+Merged 14:52 IST through a PR, tests green. The next deploy is the first to use it. Today's scheduled deploy (14:25-14:30 IST) ran before the merge, with the old script.
 
 **"Before" numbers (15:03 IST, after today's old-script deploy):**
 | | 13:xx (first look) | 15:03 |
@@ -54,7 +53,7 @@ Likely Docker trimming its own cache during a build (same pattern as Dec 11). No
 ## Learned
 - A table or single number shows *now*; only a line graph shows growth.
 - Dashboard times are IST (the browser's time), not UTC.
-- OOM kill: the kernel does it. Work in progress is lost; the site comes back only with a restart policy (iconaeo: `unless-stopped`).
+- OOM kill: the kernel does it. Work in progress is lost; the site comes back only with a restart policy (such as `unless-stopped`).
 - Why cleanup goes last: with `set -e`, a failed step stops the script before the cleanup, so the cache is kept for a quick retry.
   Tests failing on GitHub is different: the script never starts (happened Dec 10).
 - The fix lines are Bash **inside the file**, not commands for PowerShell (`||` is a parser error in PowerShell 5.1).
@@ -63,14 +62,14 @@ Likely Docker trimming its own cache during a build (same pattern as Dec 11). No
 - `!412` runs history entry 412 at once; `!412:p` only prints it.
 
 ## How I'd detect it automatically next time
-Alert on disk above 85%, and keep the cleanup in the deploy script instead of a manual runbook step (runbook 4.1 already had it).
+Alert on disk above 85%, and keep the cleanup in the deploy script instead of a manual runbook step.
 
 ## Check on 2026-12-22: did the fix work?
 **My prediction:** build cache ~22 GB → 2-5 GB, because cache older than 7 days is removed. **Wrong:** 9.09 GB left (65 entries, 8 active, 7.64 GB reclaimable).
 
 Rule for this check: **don't prune by hand before measuring**, or you can't tell whether the script did it.
 
-**Deploy logs** (GitHub → Actions → CI / CD → *Deploy to Hetzner* → *Deploy over SSH*, search `pruning build cache`):
+**Deploy logs** (searched for `pruning build cache`):
 | Deploy | `Total:` |
 |---|---|
 | Dec 17 | **11.33 GB** (first run with the fix) |
@@ -87,11 +86,3 @@ Rule for this check: **don't prune by hand before measuring**, or you can't tell
 **Method:** expected = my rule (`until=168h`) minus the tool's documented exceptions (in use, shared/internal/frontend without `-a`). Then look for what doesn't fit, biggest first.
 
 **Prediction for the Dec 25 deploy (Dec 26 at the latest):** `Total:` ≥ ~2.1 GB, as the Nov 25 chain ages out (last link used ~Dec 18 + 7 days). Could be more if other chains age out the same night.
-
-## Next
-1. Read the `Total:` of the Dec 25 and Dec 26 deploys and check the prediction above.
-2. Login banner said **"System restart required"** (Dec 22): pending kernel update. Plan a reboot in a quiet window; don't do it during a measuring session.
-3. Does Docker trim the cache by itself? Check its build cache limits on the server.
-4. Disk alert; check the log size limit; is swap 0?
-5. Deploys set for 00:30 IST really start between ~09:30 and 20:00 IST.
-6. Remove the worktree `E:\iconaeo-cache-fix` and the merged branch once the fix is proven.
