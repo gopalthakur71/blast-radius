@@ -4,7 +4,7 @@
 #
 # runAsEnabled: log people in as their OWN Linux user, not the shared ssm-user.
 #   Which user? The SSMSessionRunAs tag on the IAM user (operator.tf).
-#   No tag (e.g. gt71)? Then runAsDefaultUser. ec2-user exists on every Amazon Linux box.
+#   gt71 is tagged. Only IAM user with no tag falls back to ec2-user.
 # If the Linux user doesn't exist on the server, the session fails: run Ansible first.
 
 resource "aws_ssm_document" "session_preferences" {
