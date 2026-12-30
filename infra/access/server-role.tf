@@ -32,3 +32,27 @@ resource "aws_iam_instance_profile" "web" {
   name = "sre-lab-web"
   role = aws_iam_role.web.name
 }
+
+# WHAT the server may do in ECR: pull the lab image. Never push (CI pushes, servers pull).
+data "aws_iam_policy_document" "web_ecr_pull" {
+  statement {
+    sid       = "EcrLoginToken"
+    actions   = ["ecr:GetAuthorizationToken"]
+    resources = ["*"]
+  }
+  statement {
+    sid = "WebEcrPull"
+    actions = [
+      "ecr:BatchGetImage",
+      "ecr:GetDownloadUrlForLayer"
+    ]
+    resources = ["arn:aws:ecr:${var.region}:${local.account_id}:repository/webapp"]
+  }
+}
+
+# Attaches the document above to the role as an inline policy.
+resource "aws_iam_role_policy" "web_ecr_pull" {
+  name   = "sre-lab-web-ecr-pull"
+  role   = aws_iam_role.web.id
+  policy = data.aws_iam_policy_document.web_ecr_pull.json
+}
