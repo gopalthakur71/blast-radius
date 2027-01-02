@@ -113,6 +113,23 @@ Terraform runs on Windows. Ansible ignores `ansible.cfg` in a world-writable fol
 - `docker run [options] IMAGE [command]`: options go **before** the image.
 - After every `terraform destroy`: `terraform state list` must print nothing.
 
+## Ansible: which module? (Jan 2)
+Ask: what would I type by hand?
+| Job | Module |
+|---|---|
+| File from my laptop to the server | `copy` |
+| Folder, owner or mode on the server | `file` |
+| System package | `dnf` (Amazon Linux), `apt` (Ubuntu) |
+| Python package | `pip` |
+| Service: running now / at boot | `systemd_service`: `state: started` / `enabled: true` |
+
+- `UNREACHABLE` + timeout: compare `curl.exe https://checkip.amazonaws.com` with **every** number of `my_ip`.
+- `No changes` after an edit: did the file really change? `Select-String my_ip terraform.tfvars`
+
+## Docker images (Jan 2)
+- `docker history webapp:<tag>`: size of each layer. `latest` is only a name, not "newest".
+- Build OK does not mean the app starts: `CMD` runs at `docker run`.
+
 ## AWS AccessDenied: reading the error
 ```
 User: <WHO> is not authorized to perform: <ACTION> on resource: <WHAT> because <WHY>
