@@ -34,8 +34,8 @@ Compose files, dashboards), and you read it, run it, and do the breaking and tro
 | 0 | FastAPI app on one EC2 instance (default VPC), systemd, manual deploy | 3 or 4 chaos scenarios, `ss` and `strace`, drift check | 8 | 1–2 | Done (2026-11-12) |
 | 1 | Ansible automates the Level 0 setup (runs from WSL) | Inventory generated from Terraform, SSM Session Manager instead of SSH | 5 | 2–3 | Done (2026-11-12) |
 | 1.5 | Automation and Git | Branches and PRs, Python health-check script that restarts the service, log parser that counts 5xx per minute (pulled in from deferred 2026-11-17) | 9 | 3–4 | Done (2026-11-20): PRs #1-#4, health-check script + timer with retries (blip-tested), 5xx-per-minute parser (proved on chaos `s8`) |
-| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | **← you are here** (start: least-privilege IAM lab user, SSM Run As, CloudTrail trail and ABAC tag fences done; all 4 IAM AccessDenied drills done 2026-11-27; `ssm:StartSession` tag-scoped 2026-11-27; gt71 imported into Terraform + gt71 Run As 2026-11-30; Docker started 2026-12-01: first `app/Dockerfile`, runs locally in WSL; ECR push Dec 3, pull Dec 4; container on EC2, memory limit and container OOM done Dec 30. **Left:** multi-stage build) |
-| 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | |
+| 2 | Docker + ECR | Multi-stage build, container memory limits. Break it: container OOM | 10 | 4–5 | Done (2027-01-02) (least-privilege IAM lab user, SSM Run As, CloudTrail trail and ABAC tag fences done; all 4 IAM AccessDenied drills done 2026-11-27; `ssm:StartSession` tag-scoped 2026-11-27; gt71 imported into Terraform + gt71 Run As 2026-11-30; Docker started 2026-12-01: first `app/Dockerfile`, runs locally in WSL; ECR push Dec 3, pull Dec 4; container on EC2, memory limit and container OOM done Dec 30; Docker install in Ansible and multi-stage build Jan 2) |
+| 3 | Observability: Prometheus and Grafana | **SLOs:** golden-signals dashboard, one SLO, error budget, burn-rate alert with a runbook, k6 load test, spot failover | 24 | 6–9 | **← you are here** (not started) |
 | 4 | Domain + TLS: Route 53, nginx, Let's Encrypt | Diagnosing 502 vs 504 | 6 | 10 | |
 | 5 | CI/CD: build → push image → deploy (GitHub Actions) | OIDC to AWS (no stored keys), Terraform remote state, automatic rollback when the post-deploy health check fails | 14 | 11–13 | |
 | 6 | Custom VPC, ALB, Auto Scaling group, RDS Postgres | RDS backup-and-restore drill (RTO/RPO), connection-pool exhaustion | 22 | 13–16 | |
@@ -53,7 +53,7 @@ stalls.
 | 0 | Remaining chaos scenarios, inodes, file-descriptor limits, DNS, port already in use, `tcpdump`, explaining "what happens when I type a URL" with this app |
 | 1 | `aws_ec2` dynamic inventory, roles and templates, a secret from SSM Parameter Store |
 | 1.5 | Toil log (log parser moved into the core) |
-| 2 | Non-root user, image scanning, CPU limits, exit codes 137 and 139 |
+| 2 | Image scanning (scan on push is on, results not read yet), CPU limits, exit code 139. Done: non-root user (2026-12-02), exit code 137 (2026-12-30) |
 | 3 | Loki, CloudWatch alongside, a second SLO (availability and latency), a runbook for every alert |
 | 4 | Certificate-expiry alert, DNS TTL issues |
 | 5 | `terraform plan` on every PR |
