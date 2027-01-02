@@ -165,7 +165,16 @@
         owner: root
         mode: "0644"
 
+    - name: Install the docker packages
+      ansible.builtin.dnf:
+        name: docker
+        state: present
 
+    - name: start service and enable at boot
+      ansible.builtin.systemd_service:
+        name: docker     # which service?
+        state: started      # running now
+        enabled: true    # starts at boot
 
   # Handlers run once at the end, and only if a task above reported "changed".
   # That's what makes a redeploy actually pick up new code.
